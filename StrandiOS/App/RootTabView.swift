@@ -108,12 +108,15 @@ struct RootTabView: View {
     /// Only a decisive horizontal flick switches tabs, and Today is carved out because it uses
     /// horizontal swipe to change DAYS. Both thresholds are unchanged from the original gesture.
     private var tabSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 24)
+        DragGesture(minimumDistance: 24, coordinateSpace: .global)
             .onEnded { v in
                 // Today (tab 0) uses horizontal swipe to change DAYS, so tab-swipe is off there.
                 guard selectedTab != 0 else { return }
                 let dx = v.translation.width, dy = v.translation.height
                 guard abs(dx) > 60, abs(dx) > abs(dy) * 1.6 else { return }
+                // A drag that began on sideways-scrolling content (the Trends year calendar, chip rows)
+                // was a scroll, not a tab switch. This gesture is simultaneous, so both would fire.
+                guard !HorizontalScrollHitTest.contains(v.startLocation) else { return }
                 let next = min(4, max(0, selectedTab + (dx < 0 ? 1 : -1)))
                 if next != selectedTab {
                     withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = next }
@@ -787,5 +790,30 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// Whether a point, in window coordinates, lies on a scroll view that has somewhere to go sideways.
+/// Asks UIKit rather than having each screen register its own scrollers, so new ones are covered too.
+private enum HorizontalScrollHitTest {
+    static func contains(_ point: CGPoint) -> Bool {
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+        guard let window else { return false }
+        return search(window, point)
+    }
+
+    private static func search(_ view: UIView, _ point: CGPoint) -> Bool {
+        guard !view.isHidden, view.alpha > 0.01 else { return false }
+        if let scroll = view as? UIScrollView,
+           scroll.isScrollEnabled,
+           // 1pt of slack so rounding on a vertical page never counts as sideways content.
+           scroll.contentSize.width > scroll.bounds.width + 1,
+           scroll.bounds.contains(scroll.convert(point, from: nil)) {
+            return true
+        }
+        return view.subviews.contains { search($0, point) }
     }
 }
