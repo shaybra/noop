@@ -454,7 +454,7 @@ struct LiquidTodayView: View {
         }
         .coordinateSpace(name: Self.daySwipeSpace)
         .onPreferenceChange(LiquidHeartRateCardFrameKey.self) { heartRateCardFrame = $0 }
-        // Swipe left/right to change DAYS (WHOOP-style). Tab-swipe is disabled on Today in RootTabView so
+        // Swipe left/right to change DAYS (WHOOP-style). The iOS tab shell has no swipe of its own, so
         // this owns the horizontal gesture here.
         .simultaneousGesture(daySwipeGesture)
         // A light tick when the day changes (swipe or calendar pick) — the WHOOP-style day nav should
